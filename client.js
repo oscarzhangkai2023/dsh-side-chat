@@ -1,5 +1,13 @@
 // DSH client half of @oscarzhangkai2023/dsh-side-chat.
 //
+// v0.8.0 — always show the real conversation: opening the panel mounts a
+//          native session view immediately. The create call names the session
+//          this pane's side chat used last time, so a reopen reuses it while it
+//          is still blank instead of piling up unnamed sessions.
+//
+// v0.7.0 — lazy session creation (superseded by v0.8.0: the pending composer
+//          was not worth the uglier pre-session UI).
+//
 // v0.6.0 — published under the @oscarzhangkai2023 scope; renamed from @local.
 //
 // v0.5.2 — never bind the side chat to the pane (main) session.
@@ -165,7 +173,24 @@ window.__ModuleLoader__.load({
 
     // Per-pane session-choice memory, module scope so it survives remounts.
     const choiceMap = new Map() // paneSessionId -> explicitly chosen sessionId
-    const autoMap = new Map() // paneSessionId -> last auto-created blank sessionId
+
+    // The session this plugin last created for each pane's side chat. Naming it
+    // back into create() lets the host reuse it while it is still blank, so a
+    // reopen (or a page reload) does not mint another unnamed session.
+    const LAST_KEY = 'dsh-side-chat:last-session'
+    const lastMap = (() => {
+      try {
+        const raw = window.localStorage.getItem(LAST_KEY)
+        if (raw == null) return new Map()
+        const obj = JSON.parse(raw)
+        return new Map(obj != null && typeof obj === 'object' ? Object.entries(obj) : [])
+      } catch (error) {
+        return new Map()
+      }
+    })()
+    function saveLastMap() {
+      try { window.localStorage.setItem(LAST_KEY, JSON.stringify(Object.fromEntries(lastMap))) } catch (error) { /* ignore */ }
+    }
 
     // Hook-free wrapper. All hooks live in SideChatInner, so any render crash
     // (including React-level snapshot errors) is contained by SideChatBoundary.
@@ -182,15 +207,17 @@ window.__ModuleLoader__.load({
       const archived = props.useWorkspaces(state => (state == null || state.archivedSessionIds == null ? null : state.archivedSessionIds))
       const sessionsById = props.useSessions(state => (state == null || state.byId == null ? null : state.byId))
 
-      // Latest store state for async reads, without entering the effect deps.
-      const storeRef = useRef({ sessionsById, archived })
-      storeRef.current = { sessionsById, archived }
+      // Latest service handle for async callbacks, without entering effect deps.
       const servicesRef = useRef(sideServices)
       servicesRef.current = sideServices
 
       const workspaceList = workspaces == null ? [] : workspaces
       const paneWorkspace = workspaceList.find(w => w != null && w.sessionIds != null && w.sessionIds.includes(paneSessionId))
       const workspaceId = paneWorkspace ? paneWorkspace.workspaceId : undefined
+      const workspaceIdRef = useRef(workspaceId)
+      workspaceIdRef.current = workspaceId
+      const paneRef = useRef(paneSessionId)
+      paneRef.current = paneSessionId
 
       const [side, setSide] = useState(null) // { sessionId, reference } | null
       const [busy, setBusy] = useState(false)
@@ -198,53 +225,13 @@ window.__ModuleLoader__.load({
       const generationRef = useRef(0)
       const mountedRef = useRef(true)
 
-      const acquire = useCallback(async () => {
+      // Bind the panel to an existing session (no creation). Retain so the
+      // session is addressable for send, then mount the embedded view.
+      const attach = useCallback(async (sessionId) => {
         const generation = ++generationRef.current
-        const { sessionsById: byId, archived: archivedIds } = storeRef.current
         const services = servicesRef.current
         setFailed(false)
-        const choice = choiceMap.get(paneSessionId)
-        let sessionId
-        if (choice !== undefined) {
-          sessionId = choice
-        } else if (workspaceId !== undefined) {
-          const auto = autoMap.get(paneSessionId)
-          const autoRow = auto === undefined ? undefined : byId == null ? undefined : byId[auto]
-          const archivedList = archivedIds == null ? [] : archivedIds
-          if (auto !== undefined && autoRow != null && autoRow.blank === true
-            && autoRow.running !== true && !archivedList.includes(auto)) {
-            sessionId = auto
-          } else {
-            setBusy(true)
-            try {
-              sessionId = await services.create({ workspaceId })
-            } catch (error) {
-              if (generation !== generationRef.current || !mountedRef.current) return
-              setBusy(false)
-              setFailed(true)
-              setSide(null)
-              return
-            }
-            autoMap.set(paneSessionId, sessionId)
-          }
-        } else {
-          // Detached pane session (not yet in any workspace): never bind the
-          // side chat to the pane session (that would double-mount the main
-          // conversation's composer and steal its editor). Create a detached
-          // blank session instead.
-          setBusy(true)
-          try {
-            sessionId = await services.create({})
-          } catch (error) {
-            if (generation !== generationRef.current || !mountedRef.current) return
-            setBusy(false)
-            setFailed(true)
-            setSide(null)
-            return
-          }
-          autoMap.set(paneSessionId, sessionId)
-        }
-        if (generation !== generationRef.current || !mountedRef.current) return
+        setBusy(true)
         let reference
         try {
           reference = services.retain(sessionId)
@@ -261,30 +248,84 @@ window.__ModuleLoader__.load({
         }
         setSide({ sessionId, reference })
         setBusy(false)
-      }, [paneSessionId, workspaceId])
+      }, [])
+
+      // Create (or reuse) a side session, retain it, then mount the native
+      // conversation. Passing the session this pane used last time lets the host
+      // reuse it while it is still blank; otherwise a fresh one is minted.
+      const mountSide = useCallback(async () => {
+        const generation = ++generationRef.current
+        const services = servicesRef.current
+        const wsId = workspaceIdRef.current
+        const stored = lastMap.get(paneRef.current)
+        setFailed(false)
+        setBusy(true)
+        let sessionId
+        try {
+          const opts = {}
+          if (wsId !== undefined) opts.workspaceId = wsId
+          if (stored !== undefined) opts.sessionId = stored
+          sessionId = await services.create(opts)
+        } catch (error) {
+          if (generation !== generationRef.current || !mountedRef.current) return
+          setBusy(false)
+          setFailed(true)
+          setSide(null)
+          return
+        }
+        if (generation !== generationRef.current || !mountedRef.current) return
+        lastMap.set(paneRef.current, sessionId)
+        saveLastMap()
+        let reference
+        try {
+          reference = services.retain(sessionId)
+        } catch (error) {
+          if (generation !== generationRef.current || !mountedRef.current) return
+          setBusy(false)
+          setFailed(true)
+          setSide(null)
+          return
+        }
+        if (generation !== generationRef.current || !mountedRef.current) {
+          try { reference.release() } catch (e) { /* already released */ }
+          return
+        }
+        setSide({ sessionId, reference })
+        setBusy(false)
+      }, [])
 
       useEffect(() => {
         mountedRef.current = true
         generationRef.current++
         setSide(null)
-        acquire()
+        setBusy(false)
+        setFailed(false)
+        // Restore an explicitly chosen chat; otherwise mount a side session
+        // (reusing the last blank one we created for this pane).
+        const choice = choiceMap.get(paneSessionId)
+        if (choice !== undefined) attach(choice)
+        else mountSide()
         return () => {
           mountedRef.current = false
           generationRef.current++
         }
-      }, [acquire])
+      }, [paneSessionId, attach, mountSide])
 
       const switchTo = useCallback((next) => {
         if (next === '__new__') {
+          // A brand-new conversation: forget any remembered session and create.
           choiceMap.delete(paneSessionId)
-          autoMap.delete(paneSessionId)
+          lastMap.delete(paneSessionId)
+          saveLastMap()
+          setSide(null)
+          setBusy(false)
+          setFailed(false)
+          mountSide()
         } else {
           choiceMap.set(paneSessionId, next)
+          attach(next)
         }
-        setSide(null)
-        setBusy(true)
-        acquire()
-      }, [paneSessionId, acquire])
+      }, [paneSessionId, attach, mountSide])
 
       const currentId = side ? side.sessionId : undefined
       const memberIds = paneWorkspace

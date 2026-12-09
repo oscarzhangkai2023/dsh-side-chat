@@ -1,6 +1,6 @@
 {
   "name": "@oscarzhangkai2023/dsh-side-chat",
-  "version": "0.6.0",
+  "version": "0.8.0",
   "description": "Chat in the right sidebar, in parallel with the main conversation.",
   "type": "module",
   "main": "index.js",
