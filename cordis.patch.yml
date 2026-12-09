@@ -1,0 +1,4 @@
+- insert:
+    - id: dsh-side-chat
+      name: '@oscarzhangkai2023/dsh-side-chat'
+      config: {}

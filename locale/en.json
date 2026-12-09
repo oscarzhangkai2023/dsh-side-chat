@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Side Chat",
+    "description": "Chat in the right sidebar, in parallel with the main conversation. Open the right sidebar and choose the Side chat tab, then pick a new or existing conversation of the current workspace from the drop-down. The side conversation never replaces the main one. Side chat runs in the same browser session, so the same account, quotas, and rules apply; the tab disappears when this plugin is turned off.",
+    "detail": "docs/DETAIL.md"
+  }
+}
