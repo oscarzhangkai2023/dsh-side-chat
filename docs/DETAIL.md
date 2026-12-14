@@ -1,5 +1,3 @@
-![The side chat panel open in the right sidebar](preview.svg)
-
 Open a parallel chat in the right sidebar, independent of the main conversation.
 
 ## Features

@@ -1,5 +1,11 @@
 // DSH client half of @oscarzhangkai2023/dsh-side-chat.
 //
+// v0.8.2 — drop the README screenshots (they leaked internal conversation titles).
+//
+// v0.8.1 — retain the side session with the `conversation` facet; without it
+//          the embedded conversation never folds the session's history, so the
+//          timeline stayed empty while the composer still worked.
+//
 // v0.8.0 — always show the real conversation: opening the panel mounts a
 //          native session view immediately. The create call names the session
 //          this pane's side chat used last time, so a reopen reuses it while it
@@ -408,7 +414,12 @@ window.__ModuleLoader__.load({
               inject: () => ({
                 sideServices: {
                   create: opts => ctx.sessions.create(opts),
-                  retain: sessionId => ctx.sessions.retain(sessionId, { source: SOURCE }),
+                  // The `conversation` facet makes the Session's Conversation
+                  // assembly fold its event window while this reference is
+                  // held. Without it the embedded timeline stays empty (the
+                  // composer and stats still work, because they read the
+                  // Session summary, not the Conversation snapshot).
+                  retain: sessionId => ctx.sessions.retain(sessionId, { source: SOURCE, facets: { conversation: true } }),
                 },
               }),
             }, SideChatBody), 'dsh-side-chat:tab')
