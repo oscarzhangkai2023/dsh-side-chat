@@ -2,6 +2,8 @@
 
 在 [DeepSeek Harness](https://github.com/deepseek-ai) 右侧栏打开一个**并行聊天面板**，与主对话互不干扰。
 
+![侧边聊天界面预览示意图：主对话与右侧栏的侧边聊天并行运行](docs/preview.zh.png)
+
 你可以在主界面继续当前对话的同时，在右侧栏用另一个对话查资料、试想法或整理笔记，两者各自独立、互不覆盖。
 
 ## 功能特性
@@ -44,7 +46,7 @@ git clone https://github.com/oscarzhangkai2023/dsh-side-chat.git
 - `client.js`：Web 客户端入口，注册右侧栏页签与嵌入对话。
 - `cordis.patch.yml`：Loader 补丁，插入插件条目。
 - `locale/`：中英文 `meta` 与界面文案。
-- `docs/`：插件详情页文档。
+- `docs/`：插件详情页文档与示意图。
 
 ## License
 

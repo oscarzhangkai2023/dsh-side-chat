@@ -1,5 +1,8 @@
 // DSH client half of @oscarzhangkai2023/dsh-side-chat.
 //
+// v0.8.3 — add text-free schematic preview illustrations for README and the
+//          plugin detail page; no screenshots.
+//
 // v0.8.2 — drop the README screenshots (they leaked internal conversation titles).
 //
 // v0.8.1 — retain the side session with the `conversation` facet; without it
