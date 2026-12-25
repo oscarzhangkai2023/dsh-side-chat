@@ -1,5 +1,8 @@
 // DSH client half of @oscarzhangkai2023/dsh-side-chat.
 //
+// v0.8.4 — align the npm package description with the marketplace listing;
+//          metadata only.
+//
 // v0.8.3 — add text-free schematic preview illustrations for README and the
 //          plugin detail page; no screenshots.
 //

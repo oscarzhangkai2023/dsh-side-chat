@@ -1,7 +1,7 @@
 {
   "name": "@oscarzhangkai2023/dsh-side-chat",
-  "version": "0.8.3",
-  "description": "Chat in the right sidebar, in parallel with the main conversation.",
+  "version": "0.8.4",
+  "description": "Open a parallel chat panel in the right sidebar beside the main conversation: full composer with model and memory controls, and a dropdown to start or switch workspace conversations. The main conversation is never reused.",
   "type": "module",
   "main": "index.js",
   "icon": "./icon.svg",
